@@ -938,6 +938,26 @@
 
     }
 
+  
+
+    .recurrence-box { border:1px solid var(--line); border-radius:12px; padding:12px; background:var(--surface, rgba(127,127,127,.04)); }
+
+    .recurrence-toggle { display:flex; align-items:center; gap:9px; cursor:pointer; font-weight:600; }
+
+    .recurrence-toggle input, .repeat-days input { width:auto; margin:0; }
+
+    .repeat-options { margin-top:12px; }
+
+    .repeat-help { color:var(--muted); font-size:.84rem; margin:0 0 10px; }
+
+    .repeat-days { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; }
+
+    .repeat-days label { display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:8px; padding:7px 9px; cursor:pointer; font-size:.85rem; }
+
+    .repeat-options[hidden], .repeat-options [hidden] { display:none !important; }
+
+ 
+
   </style>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -1105,6 +1125,64 @@
                 <label for="taskEnd">Prazo final (opcional)</label>
 
                 <input type="date" id="taskEnd" />
+
+              </div>
+
+ 
+
+              <div class="field full recurrence-box">
+
+                <label class="recurrence-toggle"><input type="checkbox" id="taskRepeat" /> Repetir esta tarefa semanalmente</label>
+
+                <div id="repeatOptions" class="repeat-options" hidden>
+
+                  <p class="repeat-help">Escolha os dias em que ela deve aparecer. Cada ocorrência será uma tarefa separada, para você marcar individualmente como concluída.</p>
+
+                  <div class="repeat-days" aria-label="Dias da semana">
+
+                    <label><input type="checkbox" name="repeatDay" value="1"> Seg</label>
+
+                    <label><input type="checkbox" name="repeatDay" value="2"> Ter</label>
+
+                    <label><input type="checkbox" name="repeatDay" value="3"> Qua</label>
+
+                    <label><input type="checkbox" name="repeatDay" value="4"> Qui</label>
+
+                    <label><input type="checkbox" name="repeatDay" value="5"> Sex</label>
+
+                    <label><input type="checkbox" name="repeatDay" value="6"> Sáb</label>
+
+                    <label><input type="checkbox" name="repeatDay" value="0"> Dom</label>
+
+                  </div>
+
+                  <div class="field">
+
+                    <label for="repeatDuration">Repetir durante</label>
+
+                    <select id="repeatDuration">
+
+                      <option value="1" selected>1 mês</option>
+
+                      <option value="2">2 meses</option>
+
+                      <option value="3">3 meses</option>
+
+                      <option value="custom">Até uma data escolhida</option>
+
+                    </select>
+
+                  </div>
+
+                  <div class="field" id="repeatCustomWrap" hidden>
+
+                    <label for="repeatUntil">Último dia para criar tarefas</label>
+
+                    <input type="date" id="repeatUntil" />
+
+                  </div>
+
+                </div>
 
               </div>
 
@@ -2040,8 +2118,6 @@
 
     function tarefasNoDia(dateISO) {
 
-      if (isFimDeSemanaISO(dateISO)) return [];
-
       return state.tasks
 
         .filter(t => {
@@ -2055,6 +2131,68 @@
         })
 
         .sort((a, b) => (a.time || "00:00").localeCompare(b.time || "00:00"));
+
+    }
+
+ 
+
+    // Recorrência semanal: cria tarefas independentes para cada data selecionada.
+
+    const repeatToggle = document.getElementById("taskRepeat");
+
+    const repeatOptions = document.getElementById("repeatOptions");
+
+    const repeatDuration = document.getElementById("repeatDuration");
+
+    const repeatCustomWrap = document.getElementById("repeatCustomWrap");
+
+    repeatToggle.addEventListener("change", () => {
+
+      repeatOptions.hidden = !repeatToggle.checked;
+
+    });
+
+    repeatDuration.addEventListener("change", () => {
+
+      repeatCustomWrap.hidden = repeatDuration.value !== "custom";
+
+    });
+
+ 
+
+    function adicionarMesesISO(iso, meses) {
+
+      const [ano, mes, dia] = iso.split("-").map(Number);
+
+      const alvo = new Date(ano, mes - 1 + meses, 1);
+
+      const ultimoDia = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate();
+
+      alvo.setDate(Math.min(dia, ultimoDia));
+
+      return formatDateISO(alvo);
+
+    }
+
+ 
+
+    function datasRecorrentes(inicioISO, dias, limiteISO) {
+
+      const datas = [];
+
+      const atual = new Date(inicioISO + "T12:00:00");
+
+      const limite = new Date(limiteISO + "T12:00:00");
+
+      while (atual <= limite) {
+
+        if (dias.has(atual.getDay())) datas.push(formatDateISO(atual));
+
+        atual.setDate(atual.getDate() + 1);
+
+      }
+
+      return datas;
 
     }
 
@@ -2090,25 +2228,87 @@
 
  
 
-      state.tasks.push({
+      const repetir = document.getElementById("taskRepeat").checked;
 
-        id: String(Date.now()) + Math.random().toString(36).slice(2, 6),
+      let datasParaCriar = [startDate];
 
-        title,
+      if (repetir) {
 
-        startDate,
+        const diasMarcados = new Set(
 
-        endDate,
+          [...document.querySelectorAll('input[name="repeatDay"]:checked')].map(el => Number(el.value))
 
-        time,
+        );
 
-        priority,
+        if (!diasMarcados.size) {
 
-        assignee,
+          alert("Marque pelo menos um dia da semana para repetir a tarefa.");
 
-        note,
+          return;
 
-        done: false
+        }
+
+        const duracao = document.getElementById("repeatDuration").value;
+
+        let limiteISO;
+
+        if (duracao === "custom") {
+
+          limiteISO = document.getElementById("repeatUntil").value;
+
+          if (!limiteISO || limiteISO < startDate) {
+
+            alert("Escolha uma data final igual ou posterior ao início.");
+
+            return;
+
+          }
+
+        } else {
+
+          limiteISO = adicionarMesesISO(startDate, Number(duracao));
+
+        }
+
+        datasParaCriar = datasRecorrentes(startDate, diasMarcados, limiteISO);
+
+        if (!datasParaCriar.length) {
+
+          alert("Não há ocorrências nos dias selecionados dentro do período.");
+
+          return;
+
+        }
+
+      }
+
+ 
+
+      datasParaCriar.forEach(dataISO => {
+
+        state.tasks.push({
+
+          id: String(Date.now()) + Math.random().toString(36).slice(2, 9),
+
+          title,
+
+          startDate: dataISO,
+
+          endDate: repetir ? dataISO : endDate,
+
+          time,
+
+          priority,
+
+          assignee,
+
+          note,
+
+          done: false,
+
+          recurring: repetir ? { weekly: true } : undefined
+
+        });
 
       });
 
@@ -2121,6 +2321,18 @@
       document.getElementById("taskAssignee").value = "";
 
       document.getElementById("taskNote").value = "";
+
+      document.getElementById("taskRepeat").checked = false;
+
+      repeatOptions.hidden = true;
+
+      document.querySelectorAll('input[name="repeatDay"]').forEach(el => el.checked = false);
+
+      document.getElementById("repeatDuration").value = "1";
+
+      repeatCustomWrap.hidden = true;
+
+      document.getElementById("repeatUntil").value = "";
 
  
 
