@@ -402,7 +402,7 @@
       align-items: center;
     }
 
-    .tag-prazo, .tag-pessoa {
+    .tag-prazo, .tag-pessoa, .tag-tipo {
       background: rgba(255, 255, 255, 0.9);
       border: 1px solid var(--border);
       padding: 1px 8px;
@@ -415,6 +415,24 @@
       color: #1e3a8a;
       border-color: #bfdbfe;
       background: #eff6ff;
+    }
+
+    .tag-tipo.recurring {
+      color: #6d28d9;
+      border-color: #ddd6fe;
+      background: #f5f3ff;
+    }
+
+    .tag-tipo.range {
+      color: #b45309;
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+
+    .tag-tipo.single {
+      color: #065f46;
+      border-color: #a7f3d0;
+      background: #ecfdf5;
     }
 
     .task-actions {
@@ -607,14 +625,14 @@
               </div>
 
               <div class="field">
-                <label for="taskEnd">Prazo final (opcional)</label>
+                <label for="taskEnd">Prazo final (caso isolado até outra data)</label>
                 <input type="date" id="taskEnd" />
               </div>
 
               <div class="field full recurrence-box">
-                <label class="recurrence-toggle"><input type="checkbox" id="taskRepeat" /> Repetir esta tarefa semanalmente</label>
+                <label class="recurrence-toggle"><input type="checkbox" id="taskRepeat" /> Tarefa recorrente (repetir nos dias escolhidos)</label>
                 <div id="repeatOptions" class="repeat-options" hidden>
-                  <p class="repeat-help">Escolha os dias úteis (segunda a sexta) em que ela deve aparecer.</p>
+                  <p class="repeat-help">Escolha os dias úteis (segunda a sexta) em que ela deve repetir.</p>
                   <div class="repeat-days" aria-label="Dias da semana">
                     <label><input type="checkbox" name="repeatDay" value="1"> Seg</label>
                     <label><input type="checkbox" name="repeatDay" value="2"> Ter</label>
@@ -714,7 +732,7 @@
 
     const DB_PATH = "organizador_logistica_v1";
     const LOCAL_CACHE_KEY = "organizador_logistica_cache_v1";
-    const DIAS_UTEIS_RECORRENCIA = new Set([1, 2, 3, 4, 5]); // Seg a Sex apenas
+    const DIAS_UTEIS_RECORRENCIA = new Set([1, 2, 3, 4, 5]);
 
     function escapeHTML(str) {
       return String(str ?? "")
@@ -743,6 +761,42 @@
       const [y, m, d] = dateISO.split("-").map(Number);
       const dayOfWeek = new Date(y, m - 1, d).getDay();
       return dayOfWeek === 0 || dayOfWeek === 6;
+    }
+
+    function limparUndefined(valor) {
+      if (Array.isArray(valor)) {
+        return valor.map(limparUndefined);
+      }
+      if (valor && typeof valor === "object") {
+        const limpo = {};
+        for (const [k, v] of Object.entries(valor)) {
+          if (v !== undefined) {
+            limpo[k] = limparUndefined(v);
+          }
+        }
+        return limpo;
+      }
+      return valor;
+    }
+
+    function obterTipoTarefa(t) {
+      if (t.taskType === "recurring" || t.taskType === "range" || t.taskType === "single") {
+        return t.taskType;
+      }
+      if (t.recurring) return "recurring";
+      if (t.endDate && t.endDate !== t.startDate) return "range";
+      return "single";
+    }
+
+    function renderBadgeTipo(t) {
+      const tipo = obterTipoTarefa(t);
+      if (tipo === "recurring") {
+        return `<span class="tag-tipo recurring">Recorrente</span>`;
+      }
+      if (tipo === "range") {
+        return `<span class="tag-tipo range">Prazo pontual (caso isolado)</span>`;
+      }
+      return `<span class="tag-tipo single">Dia único</span>`;
     }
 
     function normalizarData(raw, fallbackISO) {
@@ -890,7 +944,8 @@
           priority,
           assignee,
           note,
-          done: false
+          done: false,
+          taskType: endDate !== startDate ? "range" : "single"
         });
         adicionadas++;
       }
@@ -995,8 +1050,8 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || "{}"));
-          if (Array.isArray(parsed.tasks)) state.tasks = parsed.tasks;
-          if (Array.isArray(parsed.notes)) state.notes = parsed.notes;
+          if (Array.isArray(parsed.tasks)) state.tasks = limparUndefined(parsed.tasks);
+          if (Array.isArray(parsed.notes)) state.notes = limparUndefined(parsed.notes);
           salvarEstado();
           renderTudo();
           alert("Backup importado com sucesso!");
@@ -1034,8 +1089,8 @@
         const raw = localStorage.getItem(LOCAL_CACHE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          state.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
-          state.notes = Array.isArray(parsed.notes) ? parsed.notes : [];
+          state.tasks = Array.isArray(parsed.tasks) ? limparUndefined(parsed.tasks) : [];
+          state.notes = Array.isArray(parsed.notes) ? limparUndefined(parsed.notes) : [];
         }
       } catch (e) {
         console.error("Erro ao ler cache local:", e);
@@ -1044,6 +1099,9 @@
     }
 
     function salvarEstado() {
+      state.tasks = limparUndefined(state.tasks);
+      state.notes = limparUndefined(state.notes);
+
       const payload = {
         tasks: state.tasks,
         notes: state.notes,
@@ -1055,7 +1113,10 @@
         atualizarStatusBadge("Salvando...", "");
         set(dbRef, payload)
           .then(() => atualizarStatusBadge("Sincronizado", "synced"))
-          .catch(() => atualizarStatusBadge("Erro ao salvar na nuvem", "error"));
+          .catch((err) => {
+            console.error("Erro ao salvar no Firebase:", err);
+            atualizarStatusBadge("Erro ao salvar na nuvem", "error");
+          });
       }
     }
 
@@ -1071,8 +1132,8 @@
           (snapshot) => {
             const val = snapshot.val();
             if (val) {
-              state.tasks = Array.isArray(val.tasks) ? val.tasks : [];
-              state.notes = Array.isArray(val.notes) ? val.notes : [];
+              state.tasks = Array.isArray(val.tasks) ? limparUndefined(val.tasks) : [];
+              state.notes = Array.isArray(val.notes) ? limparUndefined(val.notes) : [];
               localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
                 tasks: state.tasks,
                 notes: state.notes
@@ -1103,7 +1164,6 @@
       datalist.innerHTML = nomes.map(n => `<option value="${escapeHTML(n)}"></option>`).join("");
     }
 
-    // Sábado e domingo nunca exibem tarefas no calendário nem na agenda diária
     function tarefasNoDia(dateISO) {
       if (isFimDeSemanaISO(dateISO)) return [];
 
@@ -1116,7 +1176,6 @@
         .sort((a, b) => (a.time || "00:00").localeCompare(b.time || "00:00"));
     }
 
-    // Recorrência semanal: apenas dias úteis (Seg a Sex), ignorando sábado e domingo
     const repeatToggle = document.getElementById("taskRepeat");
     const repeatOptions = document.getElementById("repeatOptions");
     const repeatDuration = document.getElementById("repeatDuration");
@@ -1164,11 +1223,7 @@
 
       if (!title || !startDate) return;
 
-      let endDate = rawEnd || startDate;
-      if (endDate < startDate) endDate = startDate;
-
       const repetir = document.getElementById("taskRepeat").checked;
-      let datasParaCriar = [startDate];
 
       if (repetir) {
         const diasMarcados = new Set(
@@ -1194,27 +1249,45 @@
           limiteISO = adicionarMesesISO(startDate, Number(duracao));
         }
 
-        datasParaCriar = datasRecorrentes(startDate, diasMarcados, limiteISO);
+        const datasParaCriar = datasRecorrentes(startDate, diasMarcados, limiteISO);
         if (!datasParaCriar.length) {
           alert("Não há ocorrências nos dias úteis selecionados dentro do período.");
           return;
         }
-      }
 
-      datasParaCriar.forEach(dataISO => {
+        datasParaCriar.forEach(dataISO => {
+          state.tasks.push({
+            id: String(Date.now()) + Math.random().toString(36).slice(2, 9),
+            title,
+            startDate: dataISO,
+            endDate: dataISO,
+            time,
+            priority,
+            assignee,
+            note,
+            done: false,
+            taskType: "recurring",
+            recurring: { weekly: true }
+          });
+        });
+      } else {
+        let endDate = rawEnd || startDate;
+        if (endDate < startDate) endDate = startDate;
+        const isRangeIsolado = endDate !== startDate;
+
         state.tasks.push({
           id: String(Date.now()) + Math.random().toString(36).slice(2, 9),
           title,
-          startDate: dataISO,
-          endDate: repetir ? dataISO : endDate,
+          startDate,
+          endDate,
           time,
           priority,
           assignee,
           note,
           done: false,
-          recurring: repetir ? { weekly: true } : undefined
+          taskType: isRangeIsolado ? "range" : "single"
         });
-      });
+      }
 
       document.getElementById("taskTitle").value = "";
       document.getElementById("taskEnd").value = "";
@@ -1263,7 +1336,12 @@
         return;
       }
 
-      state.tasks[idx] = {
+      const eraRecorrente = obterTipoTarefa(state.tasks[idx]) === "recurring";
+      const novoTipo = eraRecorrente
+        ? "recurring"
+        : (novaDataFim !== novaDataInicio ? "range" : "single");
+
+      const atualizada = {
         ...state.tasks[idx],
         title: novoTitulo,
         startDate: novaDataInicio,
@@ -1271,9 +1349,15 @@
         time: timeEl && timeEl.value ? timeEl.value : "09:00",
         priority: prioEl ? prioEl.value : state.tasks[idx].priority,
         assignee: assigneeEl ? assigneeEl.value.trim() : "",
-        note: noteEl ? noteEl.value.trim() : ""
+        note: noteEl ? noteEl.value.trim() : "",
+        taskType: novoTipo
       };
 
+      if (!eraRecorrente) {
+        delete atualizada.recurring;
+      }
+
+      state.tasks[idx] = atualizada;
       state.editingTaskId = null;
       salvarEstado();
       renderTudo();
@@ -1428,6 +1512,7 @@
         const dataInfo = temPrazoLongo
           ? `${formatDateBR(t.startDate)} até ${formatDateBR(t.endDate)}`
           : formatDateBR(t.startDate);
+        const tipoBadge = renderBadgeTipo(t);
         const pessoaBadge = t.assignee
           ? `<span class="tag-pessoa">Responsável: ${escapeHTML(t.assignee)}</span>`
           : "";
@@ -1443,6 +1528,7 @@
               ${noteHtml}
               <div class="task-meta">
                 <span>Prioridade: ${labelPrioridade[t.priority] || t.priority}</span>
+                ${tipoBadge}
                 ${pessoaBadge}
               </div>
               ${editBoxHtml}
@@ -1549,6 +1635,7 @@
         const prazoTag = temPrazoLongo
           ? `<span class="tag-prazo">Prazo: ${formatDateBR(t.startDate)} até ${formatDateBR(t.endDate)}</span>`
           : "";
+        const tipoBadge = renderBadgeTipo(t);
         const pessoaBadge = t.assignee
           ? `<span class="tag-pessoa">Responsável: ${escapeHTML(t.assignee)}</span>`
           : "";
@@ -1564,6 +1651,7 @@
               ${noteHtml}
               <div class="task-meta">
                 <span>Prioridade: ${labelPrioridade[t.priority] || t.priority}</span>
+                ${tipoBadge}
                 ${prazoTag}
                 ${pessoaBadge}
               </div>
