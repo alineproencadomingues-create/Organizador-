@@ -337,6 +337,12 @@
       font-size: 0.9rem;
     }
 
+    input:disabled {
+      background: #f3f4f6;
+      color: #6b7280;
+      cursor: not-allowed;
+    }
+
     .task-note-input {
       min-height: 68px;
       resize: vertical;
@@ -1320,7 +1326,6 @@
 
       const titleEl = document.getElementById(`${prefix}-title-${taskId}`);
       const startEl = document.getElementById(`${prefix}-start-${taskId}`);
-      const endEl = document.getElementById(`${prefix}-end-${taskId}`);
       const timeEl = document.getElementById(`${prefix}-time-${taskId}`);
       const prioEl = document.getElementById(`${prefix}-priority-${taskId}`);
       const assigneeEl = document.getElementById(`${prefix}-assignee-${taskId}`);
@@ -1328,24 +1333,30 @@
 
       const novoTitulo = titleEl ? titleEl.value.trim() : state.tasks[idx].title;
       const novaDataInicio = startEl && startEl.value ? startEl.value : state.tasks[idx].startDate;
-      let novaDataFim = endEl && endEl.value ? endEl.value : novaDataInicio;
-      if (novaDataFim < novaDataInicio) novaDataFim = novaDataInicio;
+
+      // Mantém o prazo final original intacto (não editável)
+      const prazoFinalOriginal = state.tasks[idx].endDate || state.tasks[idx].startDate;
 
       if (!novoTitulo) {
         alert("A descrição da tarefa não pode ficar vazia.");
         return;
       }
 
+      if (novaDataInicio > prazoFinalOriginal) {
+        alert("A data de início não pode ser posterior ao prazo final bloqueado.");
+        return;
+      }
+
       const eraRecorrente = obterTipoTarefa(state.tasks[idx]) === "recurring";
       const novoTipo = eraRecorrente
         ? "recurring"
-        : (novaDataFim !== novaDataInicio ? "range" : "single");
+        : (prazoFinalOriginal !== novaDataInicio ? "range" : "single");
 
       const atualizada = {
         ...state.tasks[idx],
         title: novoTitulo,
         startDate: novaDataInicio,
-        endDate: novaDataFim,
+        endDate: prazoFinalOriginal,
         time: timeEl && timeEl.value ? timeEl.value : "09:00",
         priority: prioEl ? prioEl.value : state.tasks[idx].priority,
         assignee: assigneeEl ? assigneeEl.value.trim() : "",
@@ -1372,6 +1383,12 @@
     };
 
     window.excluirTarefa = function (taskId) {
+      const tarefa = state.tasks.find(t => t.id === taskId);
+      if (!tarefa) return;
+
+      const confirmou = window.confirm(`Tem certeza que deseja excluir a atividade "${tarefa.title}"?`);
+      if (!confirmou) return;
+
       if (state.editingTaskId === taskId) state.editingTaskId = null;
       state.tasks = state.tasks.filter(t => t.id !== taskId);
       salvarEstado();
@@ -1433,12 +1450,12 @@
 
             <div class="field">
               <label for="${prefix}-start-${t.id}">Data de início</label>
-              <input type="date" id="${prefix}-start-${t.id}" value="${escapeHTML(t.startDate)}" />
+              <input type="date" id="${prefix}-start-${t.id}" value="${escapeHTML(t.startDate)}" max="${escapeHTML(t.endDate || t.startDate)}" />
             </div>
 
             <div class="field">
-              <label for="${prefix}-end-${t.id}">Prazo final</label>
-              <input type="date" id="${prefix}-end-${t.id}" value="${escapeHTML(t.endDate || t.startDate)}" />
+              <label for="${prefix}-end-${t.id}">Prazo final (bloqueado)</label>
+              <input type="date" id="${prefix}-end-${t.id}" value="${escapeHTML(t.endDate || t.startDate)}" disabled title="O prazo final não pode ser alterado após a criação" />
             </div>
 
             <div class="field">
