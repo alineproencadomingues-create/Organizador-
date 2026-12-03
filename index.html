@@ -137,6 +137,17 @@
       background: #e0e7ff;
     }
 
+    button.btn-toggle-checklist {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
+      font-weight: 600;
+    }
+
+    button.btn-toggle-checklist:hover {
+      background: #d1fae5;
+    }
+
     button.btn-danger {
       color: #b91c1c;
       border-color: #fecaca;
@@ -163,6 +174,151 @@
       align-items: center;
       gap: 10px;
       margin-bottom: 12px;
+    }
+
+    /* Estilos do Checklist Mensal */
+    .checklist-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .checklist-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .checklist-group {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--surface-alt);
+    }
+
+    .checklist-group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .checklist-group-header h3 {
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    .checklist-items {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chk-row {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-left: 4px solid #94a3b8;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: 0.15s ease;
+    }
+
+    .chk-row.sent {
+      border-left-color: var(--pouco);
+      background: var(--pouco-bg);
+    }
+
+    .chk-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chk-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      flex: 1;
+    }
+
+    .chk-label input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: #16a34a;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .chk-row.sent .chk-title-text {
+      text-decoration: line-through;
+      color: #166534;
+    }
+
+    .chk-date-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .chk-note-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chk-note-input {
+      width: 100%;
+      padding: 6px 9px;
+      font-size: 0.83rem;
+      border: 1px dashed #cbd5e1;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--text);
+    }
+
+    .chk-note-input:focus {
+      outline: none;
+      border-style: solid;
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    .chk-add-custom {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .chk-add-custom input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .chk-add-custom select {
+      width: auto;
     }
 
     .grid-main {
@@ -563,6 +719,9 @@
         <p></p>
       </div>
       <div class="toolbar">
+        <button type="button" class="btn-toggle-checklist" id="toggleChecklistBtn" onclick="alternarPainelChecklist()">
+          Checklist KYT / DSSA / Diálogos
+        </button>
         <button type="button" class="btn-toggle-extra" id="toggleExtraBtn" onclick="alternarPainelExtra()">
           Ver Todas as Tarefas
         </button>
@@ -575,6 +734,40 @@
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarBackup(event)" />
       </div>
     </header>
+
+    <!-- NOVA ABA: CHECKLIST MENSAL (KYT, DSSA e DIÁLOGOS) -->
+    <section class="card extra-panel" id="checklistPanel">
+      <div class="card-header">
+        <h2>Checklist Mensal — Documentos &amp; Diálogos</h2>
+        <button type="button" onclick="alternarPainelChecklist()">Ocultar</button>
+      </div>
+
+      <div class="checklist-controls">
+        <div class="cal-nav">
+          <button type="button" onclick="mudarMesChecklist(-1)">&lt;</button>
+          <div class="cal-month-title" id="checklistMonthTitle"></div>
+          <button type="button" onclick="mudarMesChecklist(1)">&gt;</button>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <span id="checklistProgressBadge" class="tag-prazo">0/0 enviados</span>
+          <button type="button" onclick="resetarMesChecklist()" title="Regera os itens padrão deste mês">Resetar Padrão do Mês</button>
+        </div>
+      </div>
+
+      <div class="checklist-grid" id="checklistGroupsContainer"></div>
+
+      <div class="chk-add-custom">
+        <select id="customChkGroup">
+          <option value="dialogos">Diálogos Adicionais</option>
+          <option value="dssa">DSSA (Quarta-feira)</option>
+          <option value="kyt">KYT (Segunda-feira)</option>
+        </select>
+        <input type="text" id="customChkTitle" placeholder="Adicionar item extra neste mês (ex.: Diálogo Extra Manutenção)..." />
+        <input type="date" id="customChkDate" style="width:auto;" />
+        <button type="button" class="btn-primary" onclick="adicionarItemChecklistCustom()">+ Adicionar Item</button>
+      </div>
+    </section>
 
     <section class="card extra-panel" id="extraTasksPanel">
       <div class="card-header">
@@ -1038,6 +1231,7 @@
       const dados = JSON.stringify({
         tasks: state.tasks,
         notes: state.notes,
+        checklists: state.checklists,
         exportedAt: new Date().toISOString()
       }, null, 2);
       const blob = new Blob([dados], { type: "application/json" });
@@ -1058,6 +1252,9 @@
           const parsed = JSON.parse(String(reader.result || "{}"));
           if (Array.isArray(parsed.tasks)) state.tasks = limparUndefined(parsed.tasks);
           if (Array.isArray(parsed.notes)) state.notes = limparUndefined(parsed.notes);
+          if (parsed.checklists && typeof parsed.checklists === "object") {
+            state.checklists = limparUndefined(parsed.checklists);
+          }
           salvarEstado();
           renderTudo();
           alert("Backup importado com sucesso!");
@@ -1076,9 +1273,13 @@
       viewMonth: hoje.getMonth(),
       selectedDate: formatDateISO(hoje),
       showAllPending: false,
+      showChecklistPanel: false,
+      checklistYear: hoje.getFullYear(),
+      checklistMonth: hoje.getMonth(),
       editingTaskId: null,
       tasks: [],
-      notes: []
+      notes: [],
+      checklists: {}
     };
 
     let dbRef = null;
@@ -1097,6 +1298,9 @@
           const parsed = JSON.parse(raw);
           state.tasks = Array.isArray(parsed.tasks) ? limparUndefined(parsed.tasks) : [];
           state.notes = Array.isArray(parsed.notes) ? limparUndefined(parsed.notes) : [];
+          state.checklists = parsed.checklists && typeof parsed.checklists === "object"
+            ? limparUndefined(parsed.checklists)
+            : {};
         }
       } catch (e) {
         console.error("Erro ao ler cache local:", e);
@@ -1107,10 +1311,12 @@
     function salvarEstado() {
       state.tasks = limparUndefined(state.tasks);
       state.notes = limparUndefined(state.notes);
+      state.checklists = limparUndefined(state.checklists);
 
       const payload = {
         tasks: state.tasks,
         notes: state.notes,
+        checklists: state.checklists,
         updatedAt: Date.now()
       };
       localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(payload));
@@ -1140,9 +1346,13 @@
             if (val) {
               state.tasks = Array.isArray(val.tasks) ? limparUndefined(val.tasks) : [];
               state.notes = Array.isArray(val.notes) ? limparUndefined(val.notes) : [];
+              state.checklists = val.checklists && typeof val.checklists === "object"
+                ? limparUndefined(val.checklists)
+                : {};
               localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
                 tasks: state.tasks,
-                notes: state.notes
+                notes: state.notes,
+                checklists: state.checklists
               }));
             }
             atualizarStatusBadge("Sincronizado", "synced");
@@ -1158,6 +1368,248 @@
         atualizarStatusBadge("Erro de conexão", "error");
       }
     }
+
+    /* ============================================================
+       LÓGICA DO CHECKLIST MENSAL (KYT, DSSA E DIÁLOGOS ADICIONAIS)
+       ============================================================ */
+    function getChecklistMonthKey(year, month) {
+      return `${year}-${String(month + 1).padStart(2, "0")}`;
+    }
+
+    function gerarItensPadraoDoMes(year, month) {
+      const itens = [];
+      const diasNoMes = new Date(year, month + 1, 0).getDate();
+
+      // 1. Documento KYT (1ª Segunda-feira do mês)
+      for (let d = 1; d <= 7; d++) {
+        const dt = new Date(year, month, d);
+        if (dt.getDay() === 1) {
+          itens.push({
+            id: `kyt-${year}-${month + 1}-${d}`,
+            group: "kyt",
+            title: "Documento KYT",
+            date: formatDateISO(dt),
+            done: false,
+            note: "",
+            custom: false
+          });
+          break;
+        }
+      }
+
+      // 2. Documentos DSSA (Todas as Quartas-feiras do mês)
+      let semanaIdx = 1;
+      for (let d = 1; d <= diasNoMes; d++) {
+        const dt = new Date(year, month, d);
+        if (dt.getDay() === 3) {
+          itens.push({
+            id: `dssa-${year}-${month + 1}-${d}`,
+            group: "dssa",
+            title: `Documento DSSA (${semanaIdx}ª Quarta)`,
+            date: formatDateISO(dt),
+            done: false,
+            note: "",
+            custom: false
+          });
+          semanaIdx++;
+        }
+      }
+
+      // 3. 3 Diálogos Adicionais (T.I, PCP e AG)
+      const dialogosFixos = [
+        { code: "ti", title: "Diálogo — T.I" },
+        { code: "pcp", title: "Diálogo — PCP" },
+        { code: "ag", title: "Diálogo — AG" }
+      ];
+
+      dialogosFixos.forEach(dlg => {
+        itens.push({
+          id: `dlg-${dlg.code}-${year}-${month + 1}`,
+          group: "dialogos",
+          title: dlg.title,
+          date: "",
+          done: false,
+          note: "",
+          custom: false
+        });
+      });
+
+      return itens;
+    }
+
+    function garantirChecklistDoMes(year, month) {
+      const key = getChecklistMonthKey(year, month);
+      if (!Array.isArray(state.checklists[key]) || state.checklists[key].length === 0) {
+        state.checklists[key] = gerarItensPadraoDoMes(year, month);
+        salvarEstado();
+      }
+      return state.checklists[key];
+    }
+
+    window.alternarPainelChecklist = function () {
+      state.showChecklistPanel = !state.showChecklistPanel;
+      renderChecklistMensal();
+    };
+
+    window.mudarMesChecklist = function (delta) {
+      const novaData = new Date(state.checklistYear, state.checklistMonth + delta, 1);
+      state.checklistYear = novaData.getFullYear();
+      state.checklistMonth = novaData.getMonth();
+      renderChecklistMensal();
+    };
+
+    window.alternarStatusChecklist = function (itemId) {
+      const key = getChecklistMonthKey(state.checklistYear, state.checklistMonth);
+      const lista = state.checklists[key] || [];
+      const item = lista.find(i => i.id === itemId);
+      if (!item) return;
+      item.done = !item.done;
+      salvarEstado();
+      renderChecklistMensal();
+    };
+
+    window.atualizarNotaChecklist = function (itemId, valor) {
+      const key = getChecklistMonthKey(state.checklistYear, state.checklistMonth);
+      const lista = state.checklists[key] || [];
+      const item = lista.find(i => i.id === itemId);
+      if (!item) return;
+      item.note = valor;
+      salvarEstado();
+    };
+
+    window.adicionarItemChecklistCustom = function () {
+      const titleInput = document.getElementById("customChkTitle");
+      const groupSelect = document.getElementById("customChkGroup");
+      const dateInput = document.getElementById("customChkDate");
+
+      const title = titleInput.value.trim();
+      if (!title) {
+        alert("Digite o nome do documento ou diálogo.");
+        return;
+      }
+
+      const key = getChecklistMonthKey(state.checklistYear, state.checklistMonth);
+      const lista = garantirChecklistDoMes(state.checklistYear, state.checklistMonth);
+
+      lista.push({
+        id: "chk-custom-" + String(Date.now()) + Math.random().toString(36).slice(2, 6),
+        group: groupSelect.value,
+        title,
+        date: dateInput.value || "",
+        done: false,
+        note: "",
+        custom: true
+      });
+
+      titleInput.value = "";
+      dateInput.value = "";
+      salvarEstado();
+      renderChecklistMensal();
+    };
+
+    window.excluirItemChecklist = function (itemId) {
+      const key = getChecklistMonthKey(state.checklistYear, state.checklistMonth);
+      const lista = state.checklists[key] || [];
+      const item = lista.find(i => i.id === itemId);
+      if (!item) return;
+      if (!window.confirm(`Remover "${item.title}" deste checklist?`)) return;
+
+      state.checklists[key] = lista.filter(i => i.id !== itemId);
+      salvarEstado();
+      renderChecklistMensal();
+    };
+
+    window.resetarMesChecklist = function () {
+      const key = getChecklistMonthKey(state.checklistYear, state.checklistMonth);
+      if (!window.confirm("Deseja restaurar os itens padrão (KYT, DSSA e Diálogos T.I, PCP, AG) para este mês? Isso apagará as marcações atuais deste mês.")) {
+        return;
+      }
+      state.checklists[key] = gerarItensPadraoDoMes(state.checklistYear, state.checklistMonth);
+      salvarEstado();
+      renderChecklistMensal();
+    };
+
+    function renderChecklistMensal() {
+      const panel = document.getElementById("checklistPanel");
+      const btn = document.getElementById("toggleChecklistBtn");
+      const titleEl = document.getElementById("checklistMonthTitle");
+      const badgeEl = document.getElementById("checklistProgressBadge");
+      const containerEl = document.getElementById("checklistGroupsContainer");
+
+      const listaAtual = garantirChecklistDoMes(state.checklistYear, state.checklistMonth);
+      const total = listaAtual.length;
+      const enviados = listaAtual.filter(i => i.done).length;
+
+      btn.textContent = state.showChecklistPanel
+        ? `Ocultar Checklist (${enviados}/${total})`
+        : `Checklist KYT / DSSA / Diálogos (${enviados}/${total})`;
+
+      panel.classList.toggle("open", state.showChecklistPanel);
+      if (!state.showChecklistPanel) return;
+
+      const refDate = new Date(state.checklistYear, state.checklistMonth, 1);
+      titleEl.textContent = refDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      badgeEl.textContent = `${enviados}/${total} enviados`;
+
+      const grupos = [
+        { key: "kyt", titulo: "KYT (Mensal — Segunda-feira)" },
+        { key: "dssa", titulo: "DSSA (Semanal — Quartas-feiras)" },
+        { key: "dialogos", titulo: "Diálogos Adicionais (T.I, PCP e AG)" }
+      ];
+
+      containerEl.innerHTML = grupos.map(g => {
+        const itensGrupo = listaAtual.filter(i => i.group === g.key);
+        const concluidosGrupo = itensGrupo.filter(i => i.done).length;
+
+        const rowsHtml = itensGrupo.length === 0
+          ? `<div class="empty">Nenhum item neste grupo.</div>`
+          : itensGrupo.map(item => {
+              const datePill = item.date
+                ? `<span class="chk-date-pill">${formatDateBR(item.date)}</span>`
+                : `<span class="chk-date-pill">Mensal</span>`;
+
+              const deleteBtn = item.custom
+                ? `<button type="button" class="btn-danger" style="padding:3px 7px; font-size:0.74rem;" onclick="excluirItemChecklist('${item.id}')" title="Remover item">✕</button>`
+                : "";
+
+              return `
+                <div class="chk-row ${item.done ? "sent" : ""}">
+                  <div class="chk-row-top">
+                    <label class="chk-label">
+                      <input type="checkbox" ${item.done ? "checked" : ""} onchange="alternarStatusChecklist('${item.id}')" />
+                      <span class="chk-title-text">${escapeHTML(item.title)}</span>
+                    </label>
+                    ${datePill}
+                    ${deleteBtn}
+                  </div>
+                  <div class="chk-note-wrap">
+                    <input
+                      type="text"
+                      class="chk-note-input"
+                      value="${escapeHTML(item.note || "")}"
+                      placeholder="Observação (ex.: Não mandaram ainda, aguardando retorno...)"
+                      onchange="atualizarNotaChecklist('${item.id}', this.value)"
+                    />
+                  </div>
+                </div>
+              `;
+            }).join("");
+
+        return `
+          <div class="checklist-group">
+            <div class="checklist-group-header">
+              <h3>${g.titulo}</h3>
+              <span class="tag-prazo">${concluidosGrupo}/${itensGrupo.length}</span>
+            </div>
+            <div class="checklist-items">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* ============================================================ */
 
     function atualizarSugestoesResponsaveis() {
       const datalist = document.getElementById("assigneesList");
@@ -1334,7 +1786,6 @@
       const novoTitulo = titleEl ? titleEl.value.trim() : state.tasks[idx].title;
       const novaDataInicio = startEl && startEl.value ? startEl.value : state.tasks[idx].startDate;
 
-      // Mantém o prazo final original intacto (não editável)
       const prazoFinalOriginal = state.tasks[idx].endDate || state.tasks[idx].startDate;
 
       if (!novoTitulo) {
@@ -1704,6 +2155,7 @@
 
     function renderTudo() {
       atualizarSugestoesResponsaveis();
+      renderChecklistMensal();
       renderCalendario();
       renderAgendaDoDia();
       renderPainelExtra();
