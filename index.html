@@ -735,7 +735,7 @@
       </div>
     </header>
 
-    <!-- NOVA ABA: CHECKLIST MENSAL (KYT, DSSA e DIÁLOGOS) -->
+    <!-- ABA: CHECKLIST MENSAL (KYT, DSSA e DIÁLOGOS) -->
     <section class="card extra-panel" id="checklistPanel">
       <div class="card-header">
         <h2>Checklist Mensal — Documentos &amp; Diálogos</h2>
@@ -759,11 +759,11 @@
 
       <div class="chk-add-custom">
         <select id="customChkGroup">
-          <option value="dialogos">Diálogos Adicionais</option>
-          <option value="dssa">DSSA (Quarta-feira)</option>
           <option value="kyt">KYT (Segunda-feira)</option>
+          <option value="dssa" selected>DSSA (Quarta-feira)</option>
+          <option value="dialogos">Diálogos Adicionais</option>
         </select>
-        <input type="text" id="customChkTitle" placeholder="Adicionar item extra neste mês (ex.: Diálogo Extra Manutenção)..." />
+        <input type="text" id="customChkTitle" placeholder="Adicionar item extra neste mês (ex.: Documento DSSA)..." />
         <input type="date" id="customChkDate" style="width:auto;" />
         <button type="button" class="btn-primary" onclick="adicionarItemChecklistCustom()">+ Adicionar Item</button>
       </div>
@@ -1380,8 +1380,8 @@
       const itens = [];
       const diasNoMes = new Date(year, month + 1, 0).getDate();
 
-      // 1. Documento KYT (1ª Segunda-feira do mês)
-      for (let d = 1; d <= 7; d++) {
+      // 1. Documentos KYT (Todas as Segundas-feiras do mês)
+      for (let d = 1; d <= diasNoMes; d++) {
         const dt = new Date(year, month, d);
         if (dt.getDay() === 1) {
           itens.push({
@@ -1393,25 +1393,22 @@
             note: "",
             custom: false
           });
-          break;
         }
       }
 
       // 2. Documentos DSSA (Todas as Quartas-feiras do mês)
-      let semanaIdx = 1;
       for (let d = 1; d <= diasNoMes; d++) {
         const dt = new Date(year, month, d);
         if (dt.getDay() === 3) {
           itens.push({
             id: `dssa-${year}-${month + 1}-${d}`,
             group: "dssa",
-            title: `Documento DSSA (${semanaIdx}ª Quarta)`,
+            title: "Documento DSSA",
             date: formatDateISO(dt),
             done: false,
             note: "",
             custom: false
           });
-          semanaIdx++;
         }
       }
 
@@ -1488,7 +1485,6 @@
         return;
       }
 
-      const key = getChecklistMonthKey(state.checklistYear, state.checklistMonth);
       const lista = garantirChecklistDoMes(state.checklistYear, state.checklistMonth);
 
       lista.push({
@@ -1521,13 +1517,22 @@
 
     window.resetarMesChecklist = function () {
       const key = getChecklistMonthKey(state.checklistYear, state.checklistMonth);
-      if (!window.confirm("Deseja restaurar os itens padrão (KYT, DSSA e Diálogos T.I, PCP, AG) para este mês? Isso apagará as marcações atuais deste mês.")) {
+      if (!window.confirm("Deseja restaurar os itens padrão (KYT nas segundas, DSSA nas quartas e Diálogos T.I, PCP, AG) para este mês? Isso apagará as marcações atuais deste mês.")) {
         return;
       }
       state.checklists[key] = gerarItensPadraoDoMes(state.checklistYear, state.checklistMonth);
       salvarEstado();
       renderChecklistMensal();
     };
+
+    function ordenarItensChecklistCronologicamente(itens) {
+      return [...itens].sort((a, b) => {
+        const dataA = a.date || "9999-12-31";
+        const dataB = b.date || "9999-12-31";
+        if (dataA !== dataB) return dataA.localeCompare(dataB);
+        return (a.title || "").localeCompare(b.title || "", "pt-BR");
+      });
+    }
 
     function renderChecklistMensal() {
       const panel = document.getElementById("checklistPanel");
@@ -1552,13 +1557,15 @@
       badgeEl.textContent = `${enviados}/${total} enviados`;
 
       const grupos = [
-        { key: "kyt", titulo: "KYT (Mensal — Segunda-feira)" },
+        { key: "kyt", titulo: "KYT (Semanal — Segundas-feiras)" },
         { key: "dssa", titulo: "DSSA (Semanal — Quartas-feiras)" },
         { key: "dialogos", titulo: "Diálogos Adicionais (T.I, PCP e AG)" }
       ];
 
       containerEl.innerHTML = grupos.map(g => {
-        const itensGrupo = listaAtual.filter(i => i.group === g.key);
+        const itensGrupo = ordenarItensChecklistCronologicamente(
+          listaAtual.filter(i => i.group === g.key)
+        );
         const concluidosGrupo = itensGrupo.filter(i => i.done).length;
 
         const rowsHtml = itensGrupo.length === 0
